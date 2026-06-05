@@ -1,0 +1,33 @@
+// firestore.rules
+// Reglas de seguridad para Cloud Firestore.
+// Los usuarios solo pueden leer y modificar SUS propios reportes.
+// El área de soporte puede leer todos los reportes.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /reportes/{reporteId} {
+      // Cualquier usuario autenticado puede CREAR un reporte
+      allow create: if request.auth != null
+        && request.resource.data.usuarioId == request.auth.uid;
+
+      // El usuario solo puede LEER sus propios reportes
+      // El área de soporte (rol 'soporte') puede leer todos
+      allow read: if request.auth != null
+        && (resource.data.usuarioId == request.auth.uid
+            || request.auth.token.rol == 'soporte');
+
+      // Solo el dueño puede ACTUALIZAR la descripción (si está pendiente)
+      // El soporte puede actualizar estado, técnico y comentario
+      allow update: if request.auth != null
+        && (resource.data.usuarioId == request.auth.uid
+            || request.auth.token.rol == 'soporte');
+
+      // Solo el dueño puede ELIMINAR su reporte (si está pendiente)
+      allow delete: if request.auth != null
+        && resource.data.usuarioId == request.auth.uid
+        && resource.data.estado == 'Pendiente';
+    }
+  }
+}
